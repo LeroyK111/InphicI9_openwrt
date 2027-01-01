@@ -41,7 +41,7 @@
 ## 刷机前准备
 
 1. 准备一根能传数据的 USB 线，接到盒子 **USB1**。
-2. 电脑安装 OpenSSH 客户端。Windows 10/11 一般已自带 `ssh`。
+2. 电脑安装 OpenSSH 客户端。Windows 10/11 一般已自带 `ssh` 和 `scp`。
 3. 盒子底部有 reset 键。进入 FEL 的方法：按住 reset，插入 USB1，看到电脑识别后再松开。
 4. 第一次使用 Zadig：
    - 让盒子进入 FEL
@@ -51,6 +51,8 @@
    - 安装驱动
 
 建议先做内存启动，确认这台盒子能跑这份固件，再写入 eMMC。内存启动不会改 eMMC。
+
+这份固件的根文件系统在内存里。网页如果提示“系统在恢复（initramfs）模式下运行”，这是正常现象。你后来设置的密码、热点密码、订阅和节点会保存到 eMMC 的 `persist/`，断电重启后仍然有效。
 
 ## 内存启动
 
@@ -62,14 +64,24 @@ powershell -ExecutionPolicy Bypass -File .\tools\fel-ram-boot.ps1
 ```
 
 3. 接上网线、HDMI，或继续用 USB1 看串口。
-4. 启动完成后，盒子会从家里路由获取局域网地址。地址以 HDMI / 串口横幅为准。
+4. 启动完成后，盒子会从家里路由获取局域网地址。地址以 HDMI / 串口横幅为准。没有 HDMI、也没插着 USB1 时，到家里路由器的 DHCP 客户端列表里查找。
 
 内存启动时：
 
 - 用户名：`root`
-- 初始密码：空
-- SSH：`ssh root@<盒子地址>`
 - 网页：`http://<盒子地址>/`
+- SSH：`ssh root@<盒子地址>`
+
+如果这台盒子以前已经刷过本固件，并且保存过密码或节点，内存启动会先恢复这些旧设置。这时 SSH / 网页要用原来的 root 密码。  
+如果这台盒子还是干净的，或者 eMMC 上没有旧的 `persist/`，初始密码为空，SSH 询问密码时直接回车。
+
+每次重新启动后，SSH 主机密钥都可能变化。如果出现 `REMOTE HOST IDENTIFICATION HAS CHANGED`，先执行：
+
+```powershell
+ssh-keygen -R <盒子地址>
+```
+
+然后再重新连接。
 
 ## 写入 eMMC
 
@@ -83,14 +95,23 @@ powershell -ExecutionPolicy Bypass -File .\tools\fel-ram-boot.ps1
 powershell -ExecutionPolicy Bypass -File .\tools\flash-emmc.ps1 -BoxIp 192.168.1.50
 ```
 
-如果还没设置 root 密码，SSH 询问密码时直接回车。
+如果还没设置 root 密码，SSH 询问密码时直接回车。  
+如果这台盒子以前设置过密码，输入原来的 root 密码。
 
-4. 看到 `WRITE_OK` 后，断电，拔掉 USB1，再上电冷启动。
-5. 冷启动后，用串口、HDMI 或网页确认网口地址、热点和网页都能起来。
+脚本会停止旧配置回写，写入干净镜像，并删除 FAT 里的 `persist/`。
+
+4. 看到 `WRITE_OK` 后，立刻断电，拔掉 USB1，再上电冷启动。不要让盒子继续开着，否则旧配置仍可能被重新保存回去。
+5. 冷启动后，用串口、HDMI 或网页确认网口地址、热点和网页都能起来。干净镜像冷启动后，应回到下面的第一次使用状态。
 
 日常开机不需要插着 USB1。
 
 ## 第一次使用
+
+干净镜像冷启动后，状态应是：
+
+- 用户名 `root`，初始密码为空
+- 没有预置订阅，也没有预置节点
+- 热点名称 `i9vps`，热点密码由首次启动自动生成
 
 ### 登录
 
@@ -118,6 +139,8 @@ USB1 串口和 HDMI 本地终端不校验这个密码。
 热点名称：`i9vps`  
 热点网关：`192.168.43.1`
 
+没有 HDMI、也没插着 USB1 时，到家里路由器的 DHCP 客户端列表里查找盒子地址，再打开网页查看热点密码。
+
 ### 导入订阅
 
 镜像里没有预置节点。导入方式二选一：
@@ -135,7 +158,8 @@ inphic-sub import
 inphic-sub update
 ```
 
-导入成功后，可在本机状态页或 PassWall2 里切换节点。
+导入成功后，可在本机状态页或 PassWall2 里切换节点。  
+还没有节点时，本机状态页的当前代理节点为 `none`，`35000` / `35001` 也不会起来。
 
 ### 上网方式
 
@@ -147,7 +171,7 @@ inphic-sub update
 
 无线设备连接热点 `i9vps`，输入当前热点密码后即可上网，不用再填代理。
 
-国内地址直连，其余流量走当前节点。代理要等系统时钟同步完成后才会启动。
+国内地址直连，其余流量走当前节点。代理要等系统时钟同步完成，并且已经选好节点后才会启动。
 
 ## 以后只更新系统镜像
 
@@ -161,6 +185,12 @@ cp /tmp/inphic-i9.itb /mnt/boot/inphic-i9.itb
 sync
 umount /mnt/boot
 reboot
+```
+
+从电脑传 FIT 时，如果 `scp` 报错，改用：
+
+```powershell
+scp -O .\firmware\inphic-i9.itb root@<盒子地址>:/tmp/inphic-i9.itb
 ```
 
 不要删除 FAT 里的 `boot.scr`。`persist/` 用来保存你自己后来设置的订阅、节点、热点密码和 root 密码，更新 FIT 时不要删它。
