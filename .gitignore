@@ -1,0 +1,10 @@
+# Keep the public release tree small. Local development files stay untracked.
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/SHA256SUMS
+!/firmware/
+!/firmware/**
+!/tools/
+!/tools/**
