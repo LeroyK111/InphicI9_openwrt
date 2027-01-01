@@ -6,8 +6,8 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Img = Join-Path $Root "firmware\inphic-i9-emmc.img"
-$Expected = "c895f5e62cfdcc9ff6aa063b5fbf9c1090e1d804f4e3ef9b580974167116cd48"
-$FitExpected = "2762262991df7488d0ec479ef3fa7e1e6437e7c773450fee69a6205b1ef0f76b"
+$Expected = "098fbc1526fee8775c982795513adad05a18ecc0727c64c50a77882c91740172"
+$FitExpected = "066f5ec4e9ac54acfde5d16060c1052bbc8d1bbdc96a8095c597b9296614ea72"
 $Sectors = 198656
 $SshOpts = @(
 	"-o", "StrictHostKeyChecking=no",
